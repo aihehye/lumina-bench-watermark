@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Protect and verify creator screenshots on your machine.">
+  <title>Lumina Shield</title>
+  <style>
+    :root { color-scheme: dark; --base: #10141c; --panel: #171f2b; --well: #0d121b; --line: #354254; --ink: #eef3fc; --dim: #a8b6cc; --mint: #a9e3d3; --bad: #ffb5b5; font-family: 'Segoe UI', system-ui, sans-serif; color: var(--ink); background: var(--base); }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+    button, input, select { font: inherit; }
+    button, .action, select, input[type=text] { border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--ink); }
+    button, .action { padding: .65rem .95rem; cursor: pointer; text-decoration: none; }
+    button:hover:not(:disabled), .action:hover { border-color: var(--mint); }
+    button:disabled { opacity: .48; cursor: default; }
+    .primary { background: var(--mint); color: #112622; font-weight: 700; border-color: transparent; }
+    :focus-visible { outline: 2px solid #c8fff0; outline-offset: 4px; }
+    header { border-bottom: 1px solid var(--line); }
+    .top, main { max-width: 1320px; margin-inline: auto; padding-inline: clamp(16px, 4vw, 48px); }
+    .top { display: flex; align-items: center; gap: 22px; min-height: 70px; }
+    .brand { font-size: 1.15rem; font-weight: 750; white-space: nowrap; letter-spacing: -.035em; }
+    .brand::before { content: ''; display: inline-block; width: 15px; height: 15px; background: var(--mint); border-radius: 3px; rotate: 45deg; margin-inline: 4px 12px; box-shadow: inset 0 0 0 4px #637f86; }
+    nav { display: flex; gap: 4px; align-self: stretch; }
+    nav button { border: 0; padding-inline: clamp(10px, 2vw, 21px); background: transparent; border-radius: 0; color: var(--dim); position: relative; }
+    nav button[aria-selected=true] { color: var(--mint); }
+    nav button[aria-selected=true]::after { content: ''; position: absolute; bottom: -1px; left: 12%; right: 12%; height: 2px; background: var(--mint); }
+    .local { color: var(--dim); font-size: .82rem; margin-left: auto; white-space: nowrap; }
+    .local::before { content: ''; display: inline-block; background: var(--mint); border-radius: 50%; width: 6px; height: 6px; margin: 0 8px 2px 0; }
+    main { padding-block: 34px 48px; }
+    h1 { font-size: clamp(1.85rem, 4vw, 2.9rem); margin: 0 0 .35rem; font-weight: 680; letter-spacing: -.06em; line-height: 1.08; }
+    h2 { margin: 0; font-size: 1rem; }
+    p { color: var(--dim); line-height: 1.5; margin: .45rem 0; }
+    .intro { margin-bottom: 26px; }
+    .workspace { display: grid; grid-template-columns: minmax(245px, 290px) minmax(0, 1fr); gap: 18px; }
+    .settings, .viewer, .output { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+    .settings { padding: 17px; display: grid; gap: 16px; align-content: start; }
+    .settings label, legend { font-size: .875rem; }
+    .field { display: grid; gap: .4rem; }
+    select, input[type=text] { width: 100%; padding: .6rem .65rem; background: var(--well); }
+    fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+    legend { margin-bottom: 8px; font-weight: 650; }
+    .presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+    .presets label { display: flex; justify-content: center; padding: 7px 4px; border: 1px solid var(--line); border-radius: 5px; cursor: pointer; }
+    .presets input { position: absolute; opacity: 0; }
+    .presets label:has(input:checked) { color: var(--mint); border-color: #688d88; background: #202f36; }
+    .presets label:has(input:focus-visible) { outline: 2px solid var(--mint); outline-offset: 2px; }
+    .switches { display: grid; gap: 10px; padding-block: 4px; }
+    .switches label { display: flex; align-items: center; gap: 7px; }
+    input[type=checkbox], input[type=range] { accent-color: var(--mint); }
+    .drop { display: grid; place-items: center; text-align: center; min-height: 130px; padding: 20px; border: 1px dashed #698198; border-radius: 8px; background: var(--well); }
+    .drop[data-hover] { border-color: var(--mint); background: #23363d; }
+    .drop p { font-size: .88rem; overflow-wrap: anywhere; }
+    .viewer { min-width: 0; align-self: start; overflow: hidden; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 11px 13px; border-bottom: 1px solid var(--line); }
+    .toolbar button { font-size: .84rem; padding: .48rem .67rem; }
+    .toolbar button[aria-pressed=true] { color: var(--mint); background: #26383e; border-color: #68988a; }
+    .toolbar h2 { margin-right: auto; }
+    .plate { min-height: 330px; background: var(--well); display: grid; place-items: center; padding: clamp(12px, 2vw, 24px); }
+    .empty { max-width: 290px; text-align: center; }
+    .empty h2 { font-size: 1.28rem; letter-spacing: -.025em; }
+    .empty button { margin-top: .8rem; }
+    .stage { position: relative; width: 100%; aspect-ratio: var(--image-ratio, 16 / 10); background: #0b1017; overflow: hidden; }
+    .stage.phone { max-width: 390px; }
+    .stage img { position: absolute; width: 100%; height: 100%; display: block; object-fit: contain; }
+    #original-image { inset: var(--border-y, 0%) var(--border-x, 0%); width: calc(100% - 2 * var(--border-x, 0%)); height: calc(100% - 2 * var(--border-y, 0%)); }
+    #protected-image { inset: 0; clip-path: inset(0 0 0 var(--split, 50%)); }
+    .split-rail { position: absolute; inset: 0 auto 0 clamp(0px, calc(var(--split, 50%) - 13px), calc(100% - 27px)); width: 27px; cursor: ew-resize; touch-action: none; }
+    .split-rail::before { content: ''; position: absolute; inset: 0 13px; width: 1px; background: white; }
+    .split-rail::after { content: '↔'; position: absolute; left: 0; top: calc(50% - 13px); display: grid; place-items: center; width: 27px; height: 27px; background: #eafaf5; color: var(--well); border-radius: 50%; }
+    .view-label { position: absolute; top: 8px; background: #121b24; color: white; border: 1px solid #67788a; border-radius: 4px; padding: 3px 7px; font-size: .72rem; pointer-events: none; }
+    .view-label.before { left: 8px; }
+    .view-label.after { right: 8px; }
+    canvas { position: absolute; width: 142px; height: 142px; border: 2px solid #d8fff3; border-radius: 50%; box-shadow: 0 6px 20px #000b; pointer-events: none; }
+    .compare-controls { padding: 9px 16px; display: flex; gap: 10px; align-items: center; color: var(--dim); font-size: .85rem; }
+    .compare-controls input { width: 100%; }
+    .viewer-footer { min-height: 58px; padding: 9px 13px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); }
+    .message { margin: 0; font-size: .85rem; }
+    .message[data-error] { color: var(--bad); }
+    .secondary { display: grid; grid-template-columns: minmax(245px, 290px) minmax(0, 1fr); gap: 18px; align-items: start; }
+    .output { padding: 19px; }
+    .output h2 { margin-bottom: 10px; }
+    .status { display: inline-block; font-weight: 750; color: var(--mint); background: #1e3937; padding: 5px 10px; border-radius: 5px; }
+    .status.bad { color: var(--bad); background: #40292e; }
+    .status.pending { color: #e4c991; background: #3e3428; }
+    dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .72rem 1rem; margin-bottom: 0; }
+    dt { color: var(--dim); }
+    dd { margin: 0; overflow-wrap: anywhere; }
+    .results { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin-top: 14px; }
+    .result { display: grid; align-content: start; gap: 9px; padding: 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--well); }
+    .result span { justify-self: start; font-size: .78rem; }
+    @media (max-width: 705px) {
+      .top { flex-wrap: wrap; gap: 0 14px; padding-top: 13px; }
+      .local { order: 1; }
+      nav { order: 2; width: 100%; min-height: 42px; }
+      .workspace, .secondary { grid-template-columns: 1fr; }
+      main { padding-top: 24px; }
+      .plate { min-height: 230px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="top">
+      <div class="brand">Lumina Shield</div>
+      <nav role="tablist" aria-label="Studio tools">
+        <button type="button" id="tab-protect" role="tab" aria-controls="protect" aria-selected="true">Protect</button>
+        <button type="button" id="tab-verify" role="tab" aria-controls="verify" aria-selected="false" tabindex="-1">Verify</button>
+        <button type="button" id="tab-attack" role="tab" aria-controls="attack" aria-selected="false" tabindex="-1">Attack Test</button>
+      </nav>
+      <span class="local">Runs locally</span>
+    </div>
+  </header>
+
+  <main>
+    <section id="protect" role="tabpanel" aria-labelledby="tab-protect">
+      <div class="intro"><h1>Protect a screenshot</h1><p>Keep your benchmark readable and give reposts a stamp you can check.</p></div>
+      <div class="workspace">
+        <form id="protect-form" class="settings">
+          <div class="drop" data-picker="original">
+            <input type="file" id="original-file" accept="image/*" aria-label="Original screenshot" hidden>
+            <button type="button" data-browse>Choose image</button><p data-filename>or drop it here</p>
+          </div>
+          <label class="field">Creator <input type="text" name="creator" value="LuminaBench" maxlength="100" required></label>
+          <fieldset><legend>Protection level</legend>
+            <div class="presets">
+              <label><input type="radio" name="preset" value="clean">Clean</label>
+              <label><input type="radio" name="preset" value="balanced" checked>Balanced</label>
+              <label><input type="radio" name="preset" value="fortress">Fortress</label>
+            </div>
+          </fieldset>
+          <label class="field">Texture pattern
+            <select name="pattern"><option value="wave" selected>Dollar-bill waves</option><option value="hex">Hexagon pixels</option></select>
+          </label>
+          <fieldset class="switches"><legend>Layers</legend>
+            <label><input type="checkbox" name="stamp" checked>Invisible Crop-Proof Stamp</label>
+            <label><input type="checkbox" name="ink" checked>Dollar-Bill Micro-Ink</label>
+            <label><input type="checkbox" name="x_lock" checked>X 1-Pixel PNG Trick</label>
+            <label><input type="checkbox" name="border_poison">Invisible Scraper Border</label>
+          </fieldset>
+          <label class="field">Anti-AI Shield
+            <select name="anti_ai"><option value="none">Off</option><option value="fast" selected>Fast</option><option value="gpu">GPU lab</option></select>
+          </label>
+          <button type="submit" class="primary" id="protect-button" disabled>Protect image</button>
+        </form>
+
+        <div class="viewer">
+          <div class="toolbar">
+            <h2>Preview</h2>
+            <button id="phone" type="button" aria-pressed="false" disabled>390px Phone Preview</button>
+            <button id="zoom" type="button" aria-pressed="false" disabled>4× Zoom Loupe</button>
+          </div>
+          <div class="plate">
+            <div class="empty" id="empty-preview">
+              <h2>See what changes</h2><p>Open a screenshot to compare the original with the protected PNG.</p>
+              <button id="sample" type="button">Try a sample</button>
+            </div>
+            <div id="stage" class="stage" hidden>
+              <img id="original-image" alt="Original screenshot preview">
+              <img id="protected-image" alt="Protected screenshot preview" hidden>
+              <div id="rail" class="split-rail" hidden></div>
+              <span id="before-label" class="view-label before" hidden>Before</span>
+              <span id="after-label" class="view-label after" hidden>After</span>
+              <canvas id="loupe" width="284" height="284" aria-hidden="true" hidden></canvas>
+            </div>
+          </div>
+          <label class="compare-controls" id="compare-controls" hidden>Compare <input id="split" type="range" min="0" max="100" value="50" aria-label="Before and after split"></label>
+          <div class="viewer-footer">
+            <p id="protect-message" class="message" aria-live="polite">Choose an image to get started.</p>
+            <a class="action primary" id="download" download="lumina-protected.png" hidden>Download PNG</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="verify" role="tabpanel" aria-labelledby="tab-verify" hidden>
+      <div class="intro"><h1>Verify a repost</h1><p>Check an image for a Lumina stamp and its signed creator record.</p></div>
+      <div class="secondary">
+        <form id="verify-form" class="settings">
+          <div class="drop" data-picker="repost">
+            <input type="file" accept="image/*" aria-label="Reposted image" hidden>
+            <button type="button" data-browse>Choose repost</button><p data-filename>or drop it here</p>
+          </div>
+          <button type="submit" class="primary" id="verify-button" disabled>Check ownership</button>
+        </form>
+        <div class="output"><h2>Verification</h2><p id="verify-message" class="message" aria-live="polite">Choose the image you want to check.</p>
+          <div id="verify-result" hidden><span id="verdict" class="status"></span><dl id="metadata"></dl></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="attack" role="tabpanel" aria-labelledby="tab-attack" hidden>
+      <div class="intro"><h1>Stress-test your PNG</h1><p>Try the edits that happen when an image gets reposted.</p></div>
+      <div class="secondary">
+        <div class="settings">
+          <div class="drop" data-picker="attack">
+            <input type="file" accept="image/*" aria-label="Protected PNG to test" hidden>
+            <button type="button" data-browse>Choose a PNG</button><p data-filename>or drop it here</p>
+          </div>
+          <button type="button" id="use-current" hidden>Use current protected PNG</button>
+          <button type="button" class="primary" id="run-attack" disabled>Run attack test</button>
+        </div>
+        <div class="output"><h2>Survival results</h2><p id="attack-message" class="message" aria-live="polite">Protect an image or choose a PNG to test.</p><div id="attack-results" class="results"></div></div>
+      </div>
+    </section>
+  </main>
+  <script>
+    'use strict';
+    const $ = id => document.getElementById(id);
+    const tabs = [...document.querySelectorAll('[role="tab"]')];
+    function showTab(selected) {
+      for (const tab of tabs) {
+        const active = tab === selected;
+        tab.setAttribute('aria-selected', active);
+        tab.tabIndex = active ? 0 : -1;
+        $(tab.getAttribute('aria-controls')).hidden = !active;
+      }
+    }
+    tabs.forEach((tab, index) => {
+      tab.addEventListener('click', () => showTab(tab));
+      tab.addEventListener('keydown', event => {
+        const moves = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: tabs.length - 1 };
+        if (!(event.key in moves)) return;
+        event.preventDefault();
+        const next = tabs[(moves[event.key] + tabs.length) % tabs.length];
+        showTab(next);
+        next.focus();
+      });
+    });
+
+    const uploaded = { original: null, repost: null, attack: null };
+    let protectedEntry = null;
+    let originalUrl = '';
+    let protectedUrl = '';
+    let zoomPoint = null;
+    const compared = ['protected-image', 'compare-controls', 'rail', 'before-label', 'after-label', 'download'];
+    function message(id, text, failed = false) {
+      $(id).textContent = text;
+      $(id).toggleAttribute('data-error', failed);
+      $(id).hidden = !text;
+    }
+    function resetProtected() {
+      if (protectedUrl) URL.revokeObjectURL(protectedUrl);
+      protectedUrl = '';
+      protectedEntry = null;
+      compared.forEach(id => { $(id).hidden = true; });
+      $('use-current').hidden = true;
+      updateImageGeometry(0);
+      if (!uploaded.attack) {
+        $('run-attack').disabled = true;
+        $('attack-results').replaceChildren();
+        message('attack-message', 'Protect an image or choose a PNG to test.');
+        document.querySelector('[data-picker="attack"] [data-filename]').textContent = 'or drop it here';
+      }
+    }
+    function updateImageGeometry(border) {
+      const original = $('original-image');
+      const width = original.naturalWidth + 2 * border;
+      const height = original.naturalHeight + 2 * border;
+      if (!width || !height) return;
+      $('stage').style.setProperty('--image-ratio', `${width} / ${height}`);
+      $('stage').style.setProperty('--border-x', `${100 * border / width}%`);
+      $('stage').style.setProperty('--border-y', `${100 * border / height}%`);
+    }
+    $('original-image').addEventListener('load', () => updateImageGeometry(protectedEntry?.border || 0));
+    $('original-image').addEventListener('error', () => {
+      message('protect-message', 'Your browser cannot preview this file. You can still try protecting it.', true);
+    });
+    function choose(kind, file) {
+      if (!file) return;
+      uploaded[kind] = file;
+      document.querySelector(`[data-picker="${kind}"] [data-filename]`).textContent = file.name;
+      if (kind === 'original') {
+        resetProtected();
+        if (originalUrl) URL.revokeObjectURL(originalUrl);
+        originalUrl = URL.createObjectURL(file);
+        $('original-image').src = originalUrl;
+        $('stage').hidden = false;
+        $('empty-preview').hidden = true;
+        $('protect-button').disabled = false;
+        $('phone').disabled = false;
+        $('zoom').disabled = false;
+        message('protect-message', 'Choose your layers, then protect the image.');
+      } else if (kind === 'repost') {
+        $('verify-button').disabled = false;
+        $('verify-result').hidden = true;
+        message('verify-message', 'Ready to check this repost.');
+      } else {
+        $('run-attack').disabled = false;
+        $('use-current').hidden = !protectedEntry;
+        $('attack-results').replaceChildren();
+        message('attack-message', 'Ready to test this PNG.');
+      }
+    }
+    for (const target of document.querySelectorAll('[data-picker]')) {
+      const input = target.querySelector('input');
+      const kind = target.dataset.picker;
+      target.querySelector('[data-browse]').addEventListener('click', () => input.click());
+      input.addEventListener('change', () => { choose(kind, input.files[0]); input.value = ''; });
+      target.addEventListener('dragover', event => { event.preventDefault(); target.setAttribute('data-hover', ''); });
+      target.addEventListener('dragleave', () => target.removeAttribute('data-hover'));
+      target.addEventListener('drop', event => {
+        event.preventDefault();
+        target.removeAttribute('data-hover');
+        choose(kind, event.dataTransfer.files[0]);
+      });
+    }
+
+    async function request(path, fields) {
+      const response = await fetch(path, fields ? { method: 'POST', body: fields } : {});
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(typeof body.detail === 'string' ? body.detail : 'The studio could not process this image.');
+      }
+      return response;
+    }
+    function imageForm(file) {
+      const fields = new FormData();
+      fields.set('image', file, file.name || 'protected.png');
+      return fields;
+    }
+    $('sample').addEventListener('click', async () => {
+      $('sample').disabled = true;
+      try {
+        const blob = await (await request('/api/sample')).blob();
+        choose('original', new File([blob], 'LuminaBench sample.png', { type: 'image/png' }));
+      } catch (error) { message('protect-message', error.message, true); }
+      finally { $('sample').disabled = false; }
+    });
+    $('protect-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const source = uploaded.original;
+      if (!source) return;
+      $('protect-button').disabled = true;
+      message('protect-message', 'Protecting your image…');
+      const fields = new FormData(event.currentTarget);
+      for (const key of ['stamp', 'ink', 'x_lock', 'border_poison']) fields.set(key, String(fields.has(key)));
+      fields.set('image', source);
+      try {
+        const response = await request('/api/protect', fields);
+        const blob = await response.blob();
+        if (source !== uploaded.original) return;
+        resetProtected();
+        const assetId = response.headers.get('X-Asset-Id');
+        const border = Number(response.headers.get('X-Border-Pixels'));
+        protectedEntry = { blob, border, id: fields.get('stamp') === 'true' ? assetId : null };
+        protectedUrl = URL.createObjectURL(blob);
+        $('protected-image').src = protectedUrl;
+        $('download').href = protectedUrl;
+        $('download').download = `${source.name.replace(/\.[^.]+$/, '')}-protected.png`;
+        compared.forEach(id => { $(id).hidden = false; });
+        updateImageGeometry(border);
+        $('split').value = 50;
+        updateSplit();
+        const size = (blob.size / 1024).toLocaleString(undefined, { maximumFractionDigits: 0 });
+        const label = protectedEntry.id ? ` · Asset ${assetId}` : '';
+        message('protect-message', `${size} KiB${label}${response.headers.get('X-Over-5MB') === 'true' ? ' · Over 5 MB' : ''}`);
+        if (uploaded.attack) $('use-current').hidden = false;
+        else selectCurrent();
+      } catch (error) { if (source === uploaded.original) message('protect-message', error.message, true); }
+      finally { $('protect-button').disabled = false; }
+    });
+
+    function updateSplit() {
+      $('stage').style.setProperty('--split', `${$('split').value}%`);
+      if (zoomPoint) drawLoupe(...zoomPoint);
+    }
+    $('split').addEventListener('input', updateSplit);
+    function dragSplit(event) {
+      const bounds = $('stage').getBoundingClientRect();
+      $('split').value = Math.round(100 * (event.clientX - bounds.left) / bounds.width);
+      updateSplit();
+    }
+    $('rail').addEventListener('pointerdown', event => {
+      $('rail').setPointerCapture(event.pointerId);
+      dragSplit(event);
+    });
+    $('rail').addEventListener('pointermove', event => {
+      if ($('rail').hasPointerCapture(event.pointerId)) dragSplit(event);
+    });
+    $('phone').addEventListener('click', () => {
+      const active = $('stage').classList.toggle('phone');
+      $('phone').setAttribute('aria-pressed', active);
+      if (zoomPoint) drawLoupe(...zoomPoint);
+    });
+    $('zoom').addEventListener('click', () => {
+      const active = $('zoom').getAttribute('aria-pressed') !== 'true';
+      $('zoom').setAttribute('aria-pressed', active);
+      if (active) drawLoupe(.5, .5);
+      else { zoomPoint = null; $('loupe').hidden = true; }
+    });
+    $('stage').addEventListener('pointermove', event => {
+      if ($('zoom').getAttribute('aria-pressed') !== 'true') return;
+      const bounds = $('stage').getBoundingClientRect();
+      drawLoupe((event.clientX - bounds.left) / bounds.width, (event.clientY - bounds.top) / bounds.height);
+    });
+    $('stage').addEventListener('pointerleave', () => { $('loupe').hidden = true; zoomPoint = null; });
+    function drawLoupe(x, y) {
+      zoomPoint = [x, y];
+      const stage = $('stage');
+      const image = protectedEntry && x * 100 >= Number($('split').value) ? $('protected-image') : $('original-image');
+      if (!image.naturalWidth || !stage.clientWidth) return;
+      const lens = $('loupe');
+      const context = lens.getContext('2d');
+      const width = lens.clientWidth || 142;
+      const sampleWidth = 142 * image.naturalWidth / image.clientWidth / 4;
+      const centerX = (x * stage.clientWidth - image.offsetLeft) * image.naturalWidth / image.clientWidth;
+      const centerY = (y * stage.clientHeight - image.offsetTop) * image.naturalHeight / image.clientHeight;
+      context.clearRect(0, 0, lens.width, lens.height);
+      context.drawImage(image, centerX - sampleWidth / 2, centerY - sampleWidth / 2,
+        sampleWidth, sampleWidth, 0, 0, lens.width, lens.height);
+      lens.style.left = `${Math.max(0, Math.min(stage.clientWidth - width, x * stage.clientWidth - width / 2))}px`;
+      lens.style.top = `${Math.max(0, Math.min(stage.clientHeight - width, y * stage.clientHeight - width / 2))}px`;
+      lens.hidden = false;
+    }
+
+    $('verify-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const source = uploaded.repost;
+      $('verify-button').disabled = true;
+      $('verify-result').hidden = true;
+      message('verify-message', 'Checking the stamp and signature…');
+      try {
+        const result = await (await request('/api/verify', imageForm(source))).json();
+        if (source !== uploaded.repost) return;
+        const verdicts = { verified: 'Creator record verified', no_stamp: 'No Lumina stamp found', unregistered: 'Stamp found without a local record', invalid_signature: 'Creator signature invalid' };
+        $('verdict').textContent = verdicts[result.status];
+        $('verdict').className = `status ${result.status === 'verified' ? '' : result.status === 'unregistered' ? 'pending' : 'bad'}`;
+        const details = $('metadata');
+        details.replaceChildren();
+        const signature = result.signature_valid === true ? 'Valid (Ed25519)' : result.signature_valid === false ? 'Invalid' : 'Unavailable';
+        const fields = { 'Asset ID': result.asset_id || '—', Creator: result.record?.creator || '—',
+          Timestamp: result.record ? new Date(result.record.created_at).toLocaleString() : '—',
+          'Stamp confidence': `${Math.round(result.confidence * 100)}%`, Signature: signature };
+        if (result.record) fields['File match'] = result.exact_file ? 'Exact exported PNG' : 'Transformed copy';
+        for (const [key, value] of Object.entries(fields)) {
+          const term = document.createElement('dt');
+          const description = document.createElement('dd');
+          term.textContent = key;
+          description.textContent = value;
+          details.append(term, description);
+        }
+        message('verify-message', '');
+        $('verify-result').hidden = false;
+      } catch (error) { if (source === uploaded.repost) message('verify-message', error.message, true); }
+      finally { $('verify-button').disabled = false; }
+    });
+
+    function selectCurrent() {
+      uploaded.attack = null;
+      $('use-current').hidden = true;
+      $('run-attack').disabled = false;
+      $('attack-results').replaceChildren();
+      document.querySelector('[data-picker="attack"] [data-filename]').textContent = 'Using the current protected PNG';
+      message('attack-message', 'Ready to test the current protected PNG.');
+    }
+    $('use-current').addEventListener('click', selectCurrent);
+    $('run-attack').addEventListener('click', async () => {
+      const selected = uploaded.attack || protectedEntry;
+      const file = selected?.blob || selected;
+      if (!file) return;
+      $('run-attack').disabled = true;
+      $('attack-results').replaceChildren();
+      message('attack-message', 'Cropping, compressing and checking your PNG…');
+      const form = imageForm(file);
+      if (selected.id) form.set('asset_id', selected.id);
+      try {
+        const response = await (await request('/api/attack', form)).json();
+        if (selected !== (uploaded.attack || protectedEntry)) return;
+        message('attack-message', response.asset_id ? `Testing asset ${response.asset_id}.` : 'No baseline stamp recovered.');
+        for (const result of response.results) {
+          const card = document.createElement('div');
+          const title = document.createElement('strong');
+          const badge = document.createElement('span');
+          card.className = 'result';
+          title.textContent = result.name;
+          badge.className = `status ${result.passed ? '' : 'bad'}`;
+          badge.textContent = result.passed ? 'Pass' : 'Fail';
+          card.append(title, badge);
+          $('attack-results').append(card);
+        }
+      } catch (error) { if (selected === (uploaded.attack || protectedEntry)) message('attack-message', error.message, true); }
+      finally { $('run-attack').disabled = !(uploaded.attack || protectedEntry); }
+    });
+  </script>
+</body>
+</html>

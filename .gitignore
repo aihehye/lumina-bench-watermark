@@ -1,0 +1,6 @@
+.venv/
+.pytest_cache/
+.pytest-lumina-tmp/
+__pycache__/
+*.py[cod]
+runs/
