@@ -34,6 +34,7 @@ class Engine(str, Enum):
 class AntiAI(str, Enum):
     none = "none"
     fast = "fast"
+    cloak = "cloak"
     gpu = "gpu"
 
 

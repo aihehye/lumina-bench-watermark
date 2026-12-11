@@ -255,3 +255,26 @@ def test_hex_pattern_round_trip(original_png, tmp_path):
     assert protected.exit_code == 0, protected.output
     verdict = runner.invoke(cli, ["verify", str(output), "--registry", str(registry)])
     assert verdict.exit_code == 0 and "Exact exported PNG" in verdict.output
+
+
+def test_cloak_mode_validation_and_inference(monkeypatch, original, tmp_path):
+    monkeypatch.setitem(sys.modules, "torch", None)
+    with pytest.raises(ValueError, match="PyTorch"):
+        gpu_shield.apply_anti_ai(original, ASSET, "cloak")
+    monkeypatch.undo()
+
+    try:
+        import torch  # noqa: F401
+    except ImportError:
+        pytest.skip("PyTorch is optional in core CPU install.")
+
+    with pytest.raises(ValueError, match="Trained cloak weights not found"):
+        gpu_shield.apply_anti_ai(original, ASSET, "cloak", cloak_path=tmp_path / "missing.pt")
+
+    model = gpu_shield.LuminaCloakNet(base=48, eps_max=11.0 / 255.0)
+    ckpt = tmp_path / "best_cloak.pt"
+    torch.save({"cloak": model.state_dict(), "eps_max": 11.0 / 255.0, "step": 1}, ckpt)
+    cloaked = gpu_shield.apply_anti_ai(original, ASSET, "cloak", cloak_path=ckpt)
+    assert cloaked.size == original.size and cloaked.mode == "RGBA"
+    assert np.array_equal(np.asarray(cloaked)[..., 3], np.asarray(original.convert("RGBA"))[..., 3])
+
